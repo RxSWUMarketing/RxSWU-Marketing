@@ -904,13 +904,21 @@ async function saveQR() {
 
 // แยกข้อความจากชีต เช่น "1. ชื่อสินค้า สีดำ ไซส์ S ชื่อ A เบอร์ 0" เป็นบรรทัดสินค้า + บรรทัดตัวเลือก
 function parseItem(line) {
-  const m = line.match(/^(.*?) ไซส์ (\S+)(?: ชื่อ (.*?))?(?: เบอร์ (\d+))?$/);
-  if (!m) return { title: line };
+  const text = line.trim();
+  // รองรับทั้งรูปแบบใหม่ (ไซส์ ชื่อ เบอร์) และออเดอร์เก่าที่คั่นด้วย /
+  const m = text.match(/^(.*?) \/ (\S+) \/\s*(.*?)(?:\s*\/ เบอร์ (\d+))?$/)
+    || text.match(/^(.*?)(?: ไซส์ (\S+))?(?: ชื่อ (.*?))?(?: เบอร์ (\d+))?$/);
+  if (!m) return { title: text };
   let [, title, size, name, number] = m;
-  const color = Object.values(C).find(c => title.endsWith(" " + c[0]));
-  if (color) title = title.slice(0, -color[0].length - 1);
-  const design = (title.match(/ (ลาย \d+)$/) || [])[1];
-  if (design) title = title.slice(0, -design.length - 1);
+  let color = Object.values(C).find(c => (title + " ").includes(" " + c[0] + " "));
+  if (color) title = title.replace(" " + color[0], "");
+  else {
+    // ข้อความไม่มีชื่อสี แต่สินค้ามีสีเดียว ก็แสดงสีนั้น
+    const p = PRODUCTS.find(p => title.includes(p.name));
+    if (p && p.colors && p.colors.length === 1) color = C[p.colors[0]];
+  }
+  const design = (title.match(/ (ลาย \d+)/) || [])[1];
+  if (design) title = title.replace(" " + design, "");
   return { title, color, design, size: size === "-" ? "" : size, name, number };
 }
 function itemRow(line) {
