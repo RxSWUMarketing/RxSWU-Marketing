@@ -435,6 +435,12 @@
         <div id="cartItems"></div>
         <div class="summary" id="summary"></div>
         <div class="promo-hint" id="promoHint">💡 เพิ่มอีก 1 ตัว ได้ราคา 2 ตัว 600฿ ประหยัด 38฿!</div>
+        <div style="margin-top:14px; font-weight:600; color:var(--maroon)">➡️ ใช้โค้ดส่วนลด Pharmacontest (รหัสนิสิต 11 ตัว)</div>
+        <div class="input-row" style="margin-top:6px">
+          <input type="text" id="codeInput" inputmode="numeric" maxlength="11" placeholder="กรอกรหัสนิสิต" style="flex:1; min-width:0" oninput="this.value = this.value.replace(/\D/g, ''); dropCoupon()">
+          <button type="button" class="opt-btn" id="codeBtn" onclick="applyCode()">ใช้โค้ด</button>
+        </div>
+        <div class="hint" id="codeMsg"></div>
         <button class="pay-btn" id="payBtn" onclick="openCheckout()" disabled>ดำเนินการสั่งซื้อ</button>
         <button class="back-btn" onclick="showPage('home')">← เลือกสินค้าต่อ</button>
       </div>
@@ -1083,7 +1089,8 @@ function renderCart() {
     <div><span>จำนวน</span><span>${qty} ชิ้น</span></div>
     <div><span>ราคาปกติ</span><span>฿${normal.toLocaleString()}</span></div>
     ${discount > 0 ? `<div class="discount"><span>ส่วนลดโปรโมชัน</span><span>-฿${discount.toLocaleString()}</span></div>` : ""}
-    <div class="grand"><span>ยอดรวม</span><span>฿${total.toLocaleString()}</span></div>`;
+    ${coupon ? `<div class="discount"><span>โค้ดส่วนลด</span><span>-฿${codeDiscount().toLocaleString()}</span></div>` : ""}
+    <div class="grand"><span>ยอดรวม</span><span>฿${(total - codeDiscount()).toLocaleString()}</span></div>`;
 
   const hints = PRODUCTS.filter(p => p.bundle).map(p => {
     const rest = cart.filter(it => it.id === p.id).length % p.bundle[0];
@@ -1119,7 +1126,40 @@ function goStep(n) {
 const SHIPPING_FEE = 40;
 const DELIVERY_ETA = "";   // ใส่ช่วงเวลาได้รับสินค้า เช่น "กลางเดือนมีนาคม 2570" (ว่าง = ไม่แสดง)
 const isPost = () => document.getElementById("delivery").value === "post";
-const orderTotal = () => calcPrice() + (isPost() ? SHIPPING_FEE : 0);
+const codeDiscount = () => coupon ? Math.min(coupon.discount, calcPrice()) : 0;
+const orderTotal = () => calcPrice() - codeDiscount() + (isPost() ? SHIPPING_FEE : 0);
+
+// ================== โค้ดส่วนลด (ตรวจกับชีต Codes) ==================
+let coupon = null;   // { code, discount }
+async function checkCode(code) {
+  let orderId = "";   // ออเดอร์ที่เคยส่งแล้วแต่ไม่ได้รับคำตอบ ยังใช้โค้ดเดิมได้
+  try { orderId = JSON.parse(localStorage.getItem(PENDING_KEY)).id; } catch (e) {}
+  const res = await fetch(SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action: "code", code, orderId }) });
+  const d = await res.json();
+  if (d.status !== "success" || !(d.discount > 0)) throw new Error(d.message || "ใช้โค้ดนี้ไม่ได้");
+  return { code, discount: d.discount };
+}
+function dropCoupon() {
+  document.getElementById("codeMsg").textContent = "";
+  if (!coupon) return;
+  coupon = null; renderCart();
+}
+async function applyCode() {
+  const code = document.getElementById("codeInput").value.trim();
+  const msg = document.getElementById("codeMsg"), btn = document.getElementById("codeBtn");
+  dropCoupon();
+  if (!/^\d{11}$/.test(code)) { msg.textContent = "กรุณากรอกรหัสนิสิตให้ครบ 11 ตัว"; return; }
+  btn.disabled = true; msg.textContent = "⏳ กำลังตรวจสอบโค้ด...";
+  try {
+    const found = await checkCode(code);
+    if (document.getElementById("codeInput").value === code) {
+      coupon = found; renderCart();
+      msg.textContent = `✅ ใช้โค้ดได้ ลด ${found.discount}฿`;
+    }
+  } catch (e) { msg.textContent = "❌ " + e.message; }
+  btn.disabled = false;
+}
 function onDelivery() {
   document.getElementById("addressGroup").style.display = isPost() ? "block" : "none";
   document.getElementById("pickupNote").style.display = document.getElementById("delivery").value === "pickup" ? "block" : "none";
@@ -1240,6 +1280,13 @@ async function goToPayment() {
   const next = document.getElementById("nextBtn");
   next.disabled = true; next.textContent = "⏳ กำลังเช็กสต็อก...";
   await loadStock();
+  if (coupon) {
+    try { coupon = await checkCode(coupon.code); renderCart(); }
+    catch (e) {
+      next.disabled = false; next.textContent = "ถัดไป: ตรวจสอบรายการ ➜";
+      alert("⚠️ โค้ดส่วนลด: " + e.message); dropCoupon(); closeModal(); return;
+    }
+  }
   next.disabled = false; next.textContent = "ถัดไป: ตรวจสอบรายการ ➜";
   if (!document.getElementById("checkoutModal").classList.contains("show")) return;   // ลูกค้ากดยกเลิกระหว่างรอ
   const over = overStock(cart);
@@ -1248,6 +1295,7 @@ async function goToPayment() {
   const total = orderTotal();
   document.getElementById("orderSummary").innerHTML =
     cart.map((it, i) => `<div>${i + 1}. ${byId(it.id).name} ${describe(it)}${it.backName ? " · <b>" + it.backName + "</b>" : ""}${it.backNumber ? " · เบอร์ <b>" + it.backNumber + "</b>" : ""}</div>`).join("") +
+    (coupon ? `<div>โค้ด ${coupon.code} ลด ฿${codeDiscount().toLocaleString()}</div>` : "") +
     `<div>${isPost() ? "ส่งไปรษณีย์ ฿" + SHIPPING_FEE : "นัดรับที่คณะ"}</div>` +
     `<div style="margin-top:6px; font-weight:700">รวม ${cart.length} ชิ้น = ฿${total.toLocaleString()}</div>`;
   document.getElementById("qrAmount").textContent = total.toLocaleString();
@@ -1386,6 +1434,7 @@ async function submitOrder() {
     delivery: isPost() ? "ส่งไปรษณีย์" : "นัดรับที่คณะ",
     qty: cart.length,
     total: orderTotal(),
+    code: coupon ? coupon.code : "",
     // ใส่ชื่อสินค้าไว้ในช่อง color ด้วย เพื่อให้ Apps Script เดิมยังบันทึกได้ว่าสั่งอะไร
     items: cart.map(it => ({ id: it.id, variant: it.design || it.color || "-", product: byId(it.id).name, color: [byId(it.id).name, it.color && C[it.color][0], it.design].filter(Boolean).join(" "),
       size: it.size || "-", backName: it.backName, backNumber: it.backNumber })),
@@ -1417,6 +1466,8 @@ async function submitOrder() {
     goStep(4);
     loadStock();
     cart = [];
+    coupon = null;
+    document.getElementById("codeInput").value = document.getElementById("codeMsg").textContent = "";
     renderCart();
     ["custName", "custPhone", "custContact", "custAddress", "custStatus", "contactType"].forEach(id => document.getElementById(id).value = "");
     onContactType();
