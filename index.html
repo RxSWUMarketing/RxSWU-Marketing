@@ -294,6 +294,13 @@
 .fly{position:fixed;z-index:998;object-fit:cover;border-radius:12px;pointer-events:none}
 .confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:1000;pointer-events:none}
 .bar{height:8px;background:#eee;border-radius:9px;margin:4px 0 8px}.bar i{display:block;height:100%;background:var(--maroon);border-radius:9px}
+.address-box{margin:14px 0;padding:4px 14px 8px;border:1px solid #e4d5bd;border-radius:10px;background:#f7f2e9;min-width:0}
+.address-box legend{padding:0 6px;font-weight:700;color:#6b7445}
+.address-box em{color:#d33;font-style:normal}
+.address-box label span{color:#888;font-weight:400}
+.address-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.address-row input{min-width:0}
+.track-cancel{margin:10px 0;padding:8px;border-radius:8px;background:#fdecec;color:#b3261e;font-weight:700;text-align:center}
 .track-steps{display:flex;margin:10px 0;font-size:11px;text-align:center;white-space:normal}
 .track-steps span{flex:1;color:#999;border-top:5px solid #ddd;padding-top:4px}
 .track-steps span.on{color:var(--maroon);border-color:var(--maroon);font-weight:700}
@@ -516,7 +523,16 @@
         </select>
         <small id="pickupNote" style="display:none">วันและจุดนัดรับจะแจ้งให้ทราบภายหลัง</small>
       </div>
-      <div class="form-group" id="addressGroup" style="display:none"><label>ที่อยู่จัดส่ง *</label><textarea id="custAddress" rows="3"></textarea></div>
+      <fieldset class="address-box" id="addressGroup" style="display:none">
+        <legend>📍 ที่อยู่จัดส่งพัสดุ <em>*</em></legend>
+        <div class="form-group"><label for="custAddress">บ้านเลขที่ / อาคาร / หอพัก / ซอย / ถนน <em>*</em></label><textarea id="custAddress" rows="3" autocomplete="street-address"></textarea></div>
+        <div class="form-group"><label for="custDistrict">ตำบล/แขวง &amp; อำเภอ/เขต <em>*</em></label><input id="custDistrict"></div>
+        <div class="address-row">
+          <div class="form-group"><label for="custProvince">จังหวัด <em>*</em></label><input id="custProvince" autocomplete="address-level1"></div>
+          <div class="form-group"><label for="custZip">รหัสไปรษณีย์ <em>*</em></label><input id="custZip" inputmode="numeric" maxlength="5" autocomplete="postal-code" oninput="this.value = this.value.replace(/[^0-9]/g, '')"></div>
+        </div>
+        <div class="form-group"><label for="custShipNote">หมายเหตุการจัดส่ง <span>(ไม่บังคับ)</span></label><input id="custShipNote"></div>
+      </fieldset>
       <button class="confirm-btn" id="nextBtn" onclick="goToPayment()">ถัดไป: ตรวจสอบรายการ ➜</button>
       <button class="back-btn" onclick="closeModal()">ยกเลิก</button>
     </div>
@@ -572,7 +588,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 const STORE_KEY = "rxcollection-v1";
-const FIELDS = ["custName", "custPhone", "custContact", "delivery", "custAddress", "custStatus", "contactType"];
+const FIELDS = ["custName", "custPhone", "custContact", "delivery", "custAddress", "custStatus", "contactType", "custDistrict", "custProvince", "custZip", "custShipNote"];
 let drafts = {}, lastOrder = null, restored = false;
 function saveState() {
   if (!restored) return;   // ยังไม่โหลดของเดิม ห้ามเขียนทับ
@@ -616,7 +632,7 @@ const PRODUCTS = [
   { id:"bucket", cat:"หมวก", name:"หมวก Pharmie Bucket", price:169, colors:["white"] },
   { id:"vibez",  cat:"หมวก", name:"หมวก Pharma Vibez", price:179, colors:["blue","brown","cream"] },
   { id:"hidamari", cat:"ของสะสม", name:"พวงกุญแจ Hidamari", price:79, bundle:[4,299] },
-  { id:"sticker", cat:"ของสะสม", name:"สติ๊กเกอร์", price:7, bundle:[3,20], designs:["ลาย 1","ลาย 2","ลาย 3","ลาย 4"] },
+  { id:"sticker", cat:"ของสะสม", name:"สติ๊กเกอร์", price:7, bundle:[3,20], designs:["ลาย 1","ลาย 2","ลาย 3","ลาย 4","ลาย 5"] },
   { id:"tumbler", cat:"chill&pill", name:"แก้วเก็บความเย็น chill&pill", price:299, colors:["black","pink"] },
   { id:"umbrella", cat:"chill&pill", name:"ร่ม chill&pill", price:139, colors:["black"] },
   { id:"bag", cat:"chill&pill", name:"กระเป๋า chill&pill", price:389, colors:["red","brown","black","navy"] },
@@ -1168,6 +1184,12 @@ async function applyCode() {
   } catch (e) { msg.textContent = "❌ " + e.message; }
   btn.disabled = false;
 }
+// รวมช่องที่อยู่เป็นข้อความเดียว ลงคอลัมน์ "ที่อยู่" เดิมใน Sheet
+function fullAddress() {
+  const v = id => document.getElementById(id).value.trim();
+  const address = ["custAddress", "custDistrict", "custProvince", "custZip"].map(v).join(" ");
+  return v("custShipNote") ? address + "\nหมายเหตุจัดส่ง: " + v("custShipNote") : address;
+}
 function onDelivery() {
   document.getElementById("addressGroup").style.display = isPost() ? "block" : "none";
   document.getElementById("pickupNote").style.display = document.getElementById("delivery").value === "pickup" ? "block" : "none";
@@ -1329,7 +1351,8 @@ async function goToPayment() {
   if (!/^0\d{8,9}$/.test(phone)) { alert("กรุณากรอกเบอร์โทรให้ถูกต้อง (เช่น 0812345678)"); return; }
   if (document.getElementById("contactType").value && !document.getElementById("custContact").value.trim()) { alert("กรุณากรอก LINE ID หรือ Instagram ตามช่องทางที่เลือก"); return; }
   if (!document.getElementById("delivery").value) { alert("กรุณาเลือกวิธีรับสินค้า"); return; }
-  if (isPost() && !address) { alert("กรุณากรอกที่อยู่จัดส่ง"); return; }
+  if (isPost() && (!address || ["custDistrict", "custProvince"].some(id => !document.getElementById(id).value.trim()))) { alert("กรุณากรอกที่อยู่จัดส่งให้ครบทุกช่อง"); return; }
+  if (isPost() && !/^\d{5}$/.test(document.getElementById("custZip").value.trim())) { alert("กรุณากรอกรหัสไปรษณีย์ 5 หลัก"); return; }
 
   // เช็กสต็อกล่าสุดก่อนแสดง QR
   const next = document.getElementById("nextBtn");
@@ -1486,7 +1509,7 @@ async function submitOrder() {
     phone: document.getElementById("custPhone").value.trim(),
     contact: document.getElementById("contactType").value ? document.getElementById("contactType").value + ": " + document.getElementById("custContact").value.trim() : "",
     buyerStatus: document.getElementById("custStatus").value,
-    address: isPost() ? document.getElementById("custAddress").value.trim() : "",
+    address: isPost() ? fullAddress() : "",
     delivery: isPost() ? "ส่งไปรษณีย์" : "นัดรับที่คณะ",
     qty: cart.length,
     total: orderTotal(),
@@ -1525,7 +1548,7 @@ async function submitOrder() {
     coupon = null;
     document.getElementById("codeInput").value = document.getElementById("codeMsg").textContent = "";
     renderCart();
-    ["custName", "custPhone", "custContact", "custAddress", "custStatus", "contactType"].forEach(id => document.getElementById(id).value = "");
+    ["custName", "custPhone", "custContact", "custAddress", "custDistrict", "custProvince", "custZip", "custShipNote", "custStatus", "contactType"].forEach(id => document.getElementById(id).value = "");
     onContactType();
     document.getElementById("delivery").value = ""; onDelivery();
     saveState();
@@ -1691,6 +1714,7 @@ new MutationObserver(() => document.querySelectorAll("#trackResult .order-box:no
   o.dataset.steps = 1;
   const status = (o.querySelector("summary").textContent.match(/สถานะ : (.*)/) || [])[1];
   const now = { "รอตรวจสอบ": 0, "ยืนยันการชำระเงิน": 1, "กำลังผลิต": 1, "พร้อมรับ": 2, "จัดส่งแล้ว": 2, "สำเร็จ": 3 }[status];
+  if (status && status.trim() === "ยกเลิก") { o.querySelector("summary").after(make("div", "track-cancel", "ออเดอร์ถูกยกเลิก")); return; }
   const steps = make("div", "track-steps");
   ["ตรวจสอบ", "จ่ายเงิน", "จัดส่ง", "สำเร็จ"].forEach((t, i) => steps.append(make("span", i <= now ? "on" : "", t)));
   o.querySelector("summary").after(steps);
