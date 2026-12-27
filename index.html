@@ -362,6 +362,10 @@
   .unit-price, .grid .unit-price, .promo-price, .price-tag, .clock b, .qr-amount, .order-summary { font-family:'Prompt',sans-serif; font-variant-numeric:lining-nums tabular-nums; }
   .contact-btn { display:block; text-align:center; margin:10px 0; padding:12px; border:2px solid var(--maroon); border-radius:50px; color:var(--maroon); font-weight:700; text-decoration:none; }
   .eta:empty { display:none; }
+.design-row{display:flex;gap:10px;align-items:center}
+.design-row select{flex:1;min-width:0}
+.design-thumb{width:72px;height:72px;object-fit:contain;border-radius:10px;flex:none}
+.design-thumb[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -632,7 +636,7 @@ const PRODUCTS = [
   { id:"bucket", cat:"หมวก", name:"หมวก Pharmie Bucket", price:169, colors:["white"] },
   { id:"vibez",  cat:"หมวก", name:"หมวก Pharma Vibez", price:179, colors:["blue","brown","cream"] },
   { id:"hidamari", cat:"ของสะสม", name:"พวงกุญแจ Hidamari", price:79, bundle:[4,299] },
-  { id:"sticker", cat:"ของสะสม", name:"สติ๊กเกอร์", price:7, bundle:[3,20], designs:["ลาย 1","ลาย 2","ลาย 3","ลาย 4","ลาย 5"] },
+  { id:"sticker", cat:"ของสะสม", name:"สติ๊กเกอร์", price:7, bundle:[3,20], designs:["ในนี้มีเด็กเภสัช 👶","ใจว่างให้เช่า สนใจติดต่อเด็กเภสัช 📞","หมดใจยังไงก็เภสัช ❤️","Pharmacy Student 💊","ผู้ปกครอง ควรแนะนำ ‼️"] },
   { id:"tumbler", cat:"chill&pill", name:"แก้วเก็บความเย็น chill&pill", price:299, colors:["black","pink"] },
   { id:"umbrella", cat:"chill&pill", name:"ร่ม chill&pill", price:139, colors:["black"] },
   { id:"bag", cat:"chill&pill", name:"กระเป๋า chill&pill", price:389, colors:["red","brown","black","navy"] },
@@ -919,6 +923,8 @@ function renderShirts() {
   document.getElementById("jerseyForms").innerHTML = shirtsHTML();
   shirts.forEach((t, i) => shirtNote(i));
 }
+// รูปลาย: sticker-d1.jpeg ถึง sticker-d5.jpeg ตามลำดับชื่อลาย
+const designSrc = (p, d) => d ? `src="sticker-d${p.designs.indexOf(d) + 1}.jpeg"` : "hidden";
 function shirtsHTML() {
   const p = byId(selected.id);
   const select = (i, key, first, list, value) => `<select class="field" onchange="setShirt(${i}, '${key}', this.value)">${first ? `<option value="">${first}</option>` : ""}${list.map(([v, label, out]) => `<option value="${v}" ${value === v ? "selected" : ""} ${out ? "disabled" : ""}>${label}${out ? " - " + OUT_TEXT : ""}</option>`).join("")}</select>`;
@@ -926,7 +932,7 @@ function shirtsHTML() {
     <div class="shirt-form">
       <b>ชิ้นที่ ${i + 1}</b>
       ${p.colors ? `<div class="options colors">${p.colors.map(k => `<button type="button" class="opt-btn ${t.color === k ? "active" : ""}" onclick="pickColor(${i}, '${k}')"><span class="swatch" style="background:${C[k][1]}"></span>${C[k][0]}${isOut(allLeft(p, [k])) ? " (หมด)" : ""}</button>`).join("")}</div>` : ""}
-      ${p.designs ? select(i, "design", "-- เลือกลาย --", p.designs.map(d => [d, d, isOut(allLeft(p, [d]))]), t.design) : ""}
+      ${p.designs ? `<div class="design-row">${select(i, "design", "-- เลือกลาย --", p.designs.map(d => [d, d, isOut(allLeft(p, [d]))]), t.design)}<img class="design-thumb" id="dt${i}" ${designSrc(p, t.design)} alt="รูปลายที่เลือก"></div>` : ""}
       ${p.sizes ? select(i, "size", "-- เลือกไซส์ --", p.sizes.map(([z, chest, len]) => [z, `${z} (อก ${chest}" ยาว ${len}")`, leftOf(stockKey(p.id, t.color, z)) <= 0]), t.size) : ""}
       ${p.jersey ? `
       <input class="field" placeholder="ชื่อหลังเสื้อ" maxlength="${NAME_MAX}" value="${t.backName}" autocomplete="off" oninput="this.value = cleanName(this.value); setShirt(${i}, 'backName', this.value)">
@@ -970,6 +976,10 @@ function pickColor(i, k) {
   setShirt(i, "color", k); renderShirts();
 }
 function setShirt(i, key, value) {
+  if (key === "design") {
+    const img = document.getElementById("dt" + i);
+    if (img) { img.hidden = !value; if (value) img.src = `sticker-d${byId(selected.id).designs.indexOf(value) + 1}.jpeg`; }
+  }
   shirts[i][key] = value;
   keepDraft();
   const p = byId(selected.id);
