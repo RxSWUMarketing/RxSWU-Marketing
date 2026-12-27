@@ -362,10 +362,18 @@
   .unit-price, .grid .unit-price, .promo-price, .price-tag, .clock b, .qr-amount, .order-summary { font-family:'Prompt',sans-serif; font-variant-numeric:lining-nums tabular-nums; }
   .contact-btn { display:block; text-align:center; margin:10px 0; padding:12px; border:2px solid var(--maroon); border-radius:50px; color:var(--maroon); font-weight:700; text-decoration:none; }
   .eta:empty { display:none; }
-.design-row{display:flex;gap:10px;align-items:center;grid-column:1 / -1}
-.design-row select{width:50%;flex:0 0 50%;min-width:0}
-.design-thumb{width:144px;height:144px;max-width:calc(50% - 10px);object-fit:contain;border-radius:12px;flex:0 1 auto}
-.design-thumb[hidden]{display:none}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;grid-column:1 / -1}
+.st-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border:2px solid #ddd;border-radius:14px;text-align:center}
+.st-card.active{border-color:#c2410c}
+.st-card img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:10px}
+.st-name{font-size:14px;font-weight:700;flex:1}
+.st-qty{display:flex;align-items:center;gap:14px}
+.st-qty button{width:36px;height:36px;border-radius:50%;border:1px solid #999;background:#fff;color:#222;font-size:20px;cursor:pointer}
+.st-qty button:disabled{opacity:.35;cursor:default}
+.st-total{grid-column:1 / -1;margin-top:10px;font-weight:700;text-align:center}
+.st-help{grid-column:1 / -1;margin-bottom:10px;font-size:14px;text-align:center}
+.st-qty-label{font-size:13px;color:#777}
+.st-card:last-child:nth-child(odd){grid-column:1 / -1;justify-self:center;width:calc(50% - 5px)}
 </style>
 </head>
 <body>
@@ -899,6 +907,7 @@ function cleanNumber(v) { return v.replace(/[^0-9]/g, "").slice(0, 2); }
 function setJerseyCount(n) {
   n = Number(n);
   const p = byId(selected.id);
+  if (p.designs) { shirts = shirts.filter(t => t.design); renderShirts(); keepDraft(); return; }
   const firstColor = p.colors ? (p.colors.find(c => !isOut(allLeft(p, [c]))) || p.colors[0]) : null;
   while (shirts.length < n) shirts.push({ color: firstColor, design: null,
     size: p.sizes && p.sizes.length === 1 ? p.sizes[0][0] : "", backName: "", backNumber: "" });
@@ -910,7 +919,7 @@ function setJerseyCount(n) {
 function refreshShirts() {
   const box = document.getElementById("jerseyForms");
   const old = [...box.querySelectorAll(".shirt-form")];
-  if (old.length !== shirts.length) return renderShirts();
+  if (byId(selected.id).designs || old.length !== shirts.length) return renderShirts();
   const temp = document.createElement("div");
   temp.innerHTML = shirtsHTML();
   temp.querySelectorAll(".shirt-form").forEach((f, i) => {
@@ -920,11 +929,42 @@ function refreshShirts() {
   });
 }
 function renderShirts() {
-  document.getElementById("jerseyForms").innerHTML = shirtsHTML();
-  shirts.forEach((t, i) => shirtNote(i));
+  const p = byId(selected.id);
+  document.getElementById("jerseyCount").parentElement.style.display = p.designs ? "none" : "";
+  document.getElementById("jerseyForms").innerHTML = p.designs ? designCardsHTML(p) : shirtsHTML();
+  if (!p.designs) shirts.forEach((t, i) => shirtNote(i));
 }
-// รูปลาย: sticker-d1.jpeg ถึง sticker-d5.jpeg ตามลำดับชื่อลาย
-const designSrc = (p, d) => d ? `src="sticker-d${p.designs.indexOf(d) + 1}.jpeg"` : "hidden";
+// การ์ดลายสติ๊กเกอร์: รูป ชื่อ และปุ่มกดจำนวน
+function designCardsHTML(p) {
+  const cards = p.designs.map((d, i) => {
+    const n = shirts.filter(t => t.design === d).length;
+    const left = leftOf(stockKey(p.id, d, "-"));
+    return `
+    <div class="st-card ${n ? "active" : ""}">
+      <img src="sticker-d${i + 1}.jpeg" alt="">
+      <div class="st-name">${d}</div>
+      <div class="st-qty-label">จำนวน (ชิ้น)</div>
+      <div class="st-qty">
+        <button type="button" onclick="stepDesign(${i}, -1)" ${n ? "" : "disabled"} aria-label="ลด">−</button>
+        <b>${n}</b>
+        <button type="button" onclick="stepDesign(${i}, 1)" ${n >= Math.min(left, 50) ? "disabled" : ""} aria-label="เพิ่ม">+</button>
+      </div>
+      <div class="stock-note ${left <= 0 ? "out" : ""}">${stockText(left)}</div>
+    </div>`;
+  }).join("");
+  const total = calcPrice(shirts.map(() => ({ id: p.id })));
+  return `<div class="st-help">👇 กด <b>+</b> เพื่อเพิ่ม หรือ <b>−</b> เพื่อลดจำนวนของแต่ละลาย</div><div class="st-grid">${cards}</div><div class="st-total">รวม ${shirts.length} ชิ้น · ฿${total.toLocaleString()}</div>`;
+}
+function stepDesign(i, step) {
+  const p = byId(selected.id), d = p.designs[i];
+  if (step > 0) shirts.push({ color: null, design: d, size: "", backName: "", backNumber: "" });
+  else {
+    const at = shirts.map(t => t.design).lastIndexOf(d);
+    if (at >= 0) shirts.splice(at, 1);
+  }
+  renderShirts();
+  keepDraft();
+}
 function shirtsHTML() {
   const p = byId(selected.id);
   const select = (i, key, first, list, value) => `<select class="field" onchange="setShirt(${i}, '${key}', this.value)">${first ? `<option value="">${first}</option>` : ""}${list.map(([v, label, out]) => `<option value="${v}" ${value === v ? "selected" : ""} ${out ? "disabled" : ""}>${label}${out ? " - " + OUT_TEXT : ""}</option>`).join("")}</select>`;
@@ -932,7 +972,7 @@ function shirtsHTML() {
     <div class="shirt-form">
       <b>ชิ้นที่ ${i + 1}</b>
       ${p.colors ? `<div class="options colors">${p.colors.map(k => `<button type="button" class="opt-btn ${t.color === k ? "active" : ""}" onclick="pickColor(${i}, '${k}')"><span class="swatch" style="background:${C[k][1]}"></span>${C[k][0]}${isOut(allLeft(p, [k])) ? " (หมด)" : ""}</button>`).join("")}</div>` : ""}
-      ${p.designs ? `<div class="design-row">${select(i, "design", "-- เลือกลาย --", p.designs.map(d => [d, d, isOut(allLeft(p, [d]))]), t.design)}<img class="design-thumb" id="dt${i}" ${designSrc(p, t.design)} alt="รูปลายที่เลือก"></div>` : ""}
+      ${p.designs ? select(i, "design", "-- เลือกลาย --", p.designs.map(d => [d, d, isOut(allLeft(p, [d]))]), t.design) : ""}
       ${p.sizes ? select(i, "size", "-- เลือกไซส์ --", p.sizes.map(([z, chest, len]) => [z, `${z} (อก ${chest}" ยาว ${len}")`, leftOf(stockKey(p.id, t.color, z)) <= 0]), t.size) : ""}
       ${p.jersey ? `
       <input class="field" placeholder="ชื่อหลังเสื้อ" maxlength="${NAME_MAX}" value="${t.backName}" autocomplete="off" oninput="this.value = cleanName(this.value); setShirt(${i}, 'backName', this.value)">
@@ -976,10 +1016,6 @@ function pickColor(i, k) {
   setShirt(i, "color", k); renderShirts();
 }
 function setShirt(i, key, value) {
-  if (key === "design") {
-    const img = document.getElementById("dt" + i);
-    if (img) { img.hidden = !value; if (value) img.src = `sticker-d${byId(selected.id).designs.indexOf(value) + 1}.jpeg`; }
-  }
   shirts[i][key] = value;
   keepDraft();
   const p = byId(selected.id);
@@ -1029,6 +1065,7 @@ function reviewOptions(it) {
 
 function addToCart() {
   const p = byId(selected.id);
+  if (p.designs && !shirts.length) { showToast("⚠️ กรุณากดจำนวนอย่างน้อย 1 ชิ้น"); return; }
   if (isMulti(p)) {
     const bad = shirts.findIndex(t => (p.sizes && !t.size) || (p.designs && !t.design) || (p.jersey && !t.backName.trim()));
     if (bad >= 0) { showToast(`⚠️ ชิ้นที่ ${bad + 1}: กรุณาเลือกหรือกรอกให้ครบ`); return; }
@@ -1657,7 +1694,7 @@ gacha.onclick = () => {
     if (n < 15 + Math.floor(Math.random() * list.length)) return;
     clearInterval(spin);
     gacha.disabled = false; gacha.textContent = "🎉 ได้ " + d + " (สุ่มอีกครั้ง)";
-    if (isMulti(p)) { (shirts.find(t => !t.design) || shirts[0]).design = d; renderShirts(); }
+    if (isMulti(p)) { stepDesign(p.designs.indexOf(d), 1); }
     else selected.design = d;
   }, 110);
 };
