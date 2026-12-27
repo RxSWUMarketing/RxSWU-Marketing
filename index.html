@@ -362,9 +362,9 @@
   .unit-price, .grid .unit-price, .promo-price, .price-tag, .clock b, .qr-amount, .order-summary { font-family:'Prompt',sans-serif; font-variant-numeric:lining-nums tabular-nums; }
   .contact-btn { display:block; text-align:center; margin:10px 0; padding:12px; border:2px solid var(--maroon); border-radius:50px; color:var(--maroon); font-weight:700; text-decoration:none; }
   .eta:empty { display:none; }
-.design-row{display:flex;gap:10px;align-items:center}
-.design-row select{flex:1;min-width:0}
-.design-thumb{width:72px;height:72px;object-fit:contain;border-radius:10px;flex:none}
+.design-row{display:flex;gap:10px;align-items:center;grid-column:1 / -1}
+.design-row select{width:50%;flex:0 0 50%;min-width:0}
+.design-thumb{width:144px;height:144px;max-width:calc(50% - 10px);object-fit:contain;border-radius:12px;flex:0 1 auto}
 .design-thumb[hidden]{display:none}
 </style>
 </head>
