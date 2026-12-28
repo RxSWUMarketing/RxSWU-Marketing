@@ -767,9 +767,11 @@ const moveImage = dir => goImage(gallery.index + dir);
 
 // ================== สลับหน้า ==================
 let page = "home";
+// ลิงก์ของแต่ละหน้า: #shop, #track หรือ #รหัสสินค้า (หน้าแรกไม่มี #)
+const urlFor = id => location.pathname + (id === "home" ? "" : "#" + (id === "order" ? selected.id : id));
 function showPage(id, fromBack) {
   if (!fromBack) {
-    if (id !== "home") history[page === "home" ? "pushState" : "replaceState"]({ page: id }, "");
+    if (id !== "home") history[page === "home" ? "pushState" : "replaceState"]({ page: id }, "", urlFor(id));
     else if (page !== "home") history.back();
   }
   page = id;
@@ -1819,12 +1821,15 @@ async function saveReceipt() {
 }
 
 // ================== ปุ่มย้อนกลับของมือถือ ==================
-history.replaceState({ page: "home" }, "");
+// จำลิงก์ที่เปิดเข้ามาไว้ก่อน (รองรับลิงก์แชร์แบบเก่า ?p= ด้วย)
+const startAt = new URLSearchParams(location.search).get("p") || location.hash.slice(1);
+history.replaceState({ page: "home" }, "", location.pathname);
 window.addEventListener("popstate", e => {
+  if (!e.state) return location.reload();   // แก้ # ในช่องที่อยู่เอง
   const open = document.querySelector("#zoom, .modal.show");
   if (open) {   // มีหน้าต่างเปิดอยู่: ปิดก่อน
     open.id === "zoom" ? open.remove() : open.classList.remove("show");
-    if (page !== "home") history.pushState({ page }, "");
+    if (page !== "home") history.pushState({ page }, "", urlFor(page));
     return;
   }
   const to = (e.state && e.state.page) || "home";
@@ -1845,9 +1850,9 @@ window.addEventListener("popstate", e => {
   el.addEventListener("touchcancel", () => { x = null; startAutoSlide(); });
 })();
 
-// เปิดสินค้าจากลิงก์ที่แชร์
-const shared = new URLSearchParams(location.search).get("p");
-if (byId(shared)) openProduct(shared);
+// เปิดหน้าตามลิงก์ (สินค้า ตะกร้า หรือเช็กสถานะ)
+if (byId(startAt)) openProduct(startAt);
+else if (startAt === "shop" || startAt === "track") showPage(startAt);
 </script>
 <script>
 // ===== ตกแต่งหน้าเว็บ (ไม่เกี่ยวกับระบบสั่งซื้อ) =====
