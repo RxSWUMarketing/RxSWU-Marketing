@@ -697,6 +697,7 @@ function overStock(items) {
     .map(it => `${byId(it.id).name} ${describe(it)} : ` + (leftOf(itemKey(it)) <= 0 ? OUT_TEXT : `เหลือ ${leftOf(itemKey(it))} ชิ้น`));
 }
 
+let offWeb = []; // สินค้าที่หลังบ้านปิดหน้าเว็บ
 async function loadStock() {
   try {
     const res = await fetch(SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -704,6 +705,9 @@ async function loadStock() {
     const d = await res.json();
     if (d.status !== "success" || !d.stock) return;
     stock = d.stock;
+    offWeb = d.closed || [];
+    const kept = cart.filter(it => !offWeb.includes(it.id));
+    if (kept.length !== cart.length) { cart = kept; renderCart(); alert("บางสินค้าปิดการขายแล้ว จึงนำออกจากตะกร้า"); }
     renderHome();
     if (document.getElementById("order").classList.contains("active")) {
       if (isMulti(byId(selected.id))) refreshShirts();
@@ -809,7 +813,7 @@ function renderHome() {
     <button type="button" class="opt-btn cat-toggle" aria-expanded="false" onclick="toggleCats(event)">หมวดหมู่: ${currentCat} ▾</button>
     <div class="cat-menu" id="catMenu">${CATS.map((c, i) =>
       `<button type="button" class="${c === currentCat ? "active" : ""}" onclick="selectCat(${i})">${c}</button>`).join("")}</div>`;
-  document.getElementById("productGrid").innerHTML = PRODUCTS.filter(p => currentCat === "ทั้งหมด" || p.cat === currentCat).map(p => `
+  document.getElementById("productGrid").innerHTML = PRODUCTS.filter(p => !offWeb.includes(p.id) && (currentCat === "ทั้งหมด" || p.cat === currentCat)).map(p => `
     <div class="product-card" onclick="openProduct('${p.id}')">
       ${p.bundle ? `<span class="promo-badge">Promotion</span>` : ""}
       ${imgTag(p)}
@@ -857,6 +861,7 @@ function editGroup(e, id) {
   renderOptions();
 }
 function openProduct(id) {
+  if (offWeb.includes(arguments[0])) return;
   editingId = null;
   const p = byId(id);
   const only = list => list && list.length === 1 ? list[0] : null;
